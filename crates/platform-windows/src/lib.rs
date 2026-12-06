@@ -1,4 +1,7 @@
-use std::{cell::{Cell, RefCell}, mem::size_of};
+use std::{
+    cell::{Cell, RefCell},
+    mem::size_of,
+};
 
 use kekky_core::WindowDimensions;
 use windows::{
@@ -6,8 +9,8 @@ use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
         Graphics::Gdi::{
-            BeginPaint, CreateRoundRectRgn, DeleteObject, EndPaint, HGDIOBJ, HRGN,
-            InvalidateRect, PAINTSTRUCT, SetWindowRgn,
+            BeginPaint, CreateRoundRectRgn, DeleteObject, EndPaint, InvalidateRect, SetWindowRgn,
+            HGDIOBJ, HRGN, PAINTSTRUCT,
         },
         System::LibraryLoader::GetModuleHandleW,
         UI::{
@@ -15,10 +18,10 @@ use windows::{
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
                 GetSystemMetrics, LoadCursorW, PostQuitMessage, RegisterClassW, SetWindowPos,
-                ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW,
-                MSG, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_SHOWNORMAL, WM_DESTROY,
-                WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WNDCLASSW, WS_EX_TOOLWINDOW,
-                WS_EX_TOPMOST, WS_POPUP,
+                ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, MSG,
+                SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_SHOWNORMAL, WM_DESTROY, WM_KEYDOWN,
+                WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+                WS_POPUP,
             },
         },
     },
