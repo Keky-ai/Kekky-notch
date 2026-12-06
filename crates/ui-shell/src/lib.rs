@@ -1,7 +1,13 @@
 use kekky_core::{Tab, WindowDimensions};
 
-const COLLAPSED: WindowDimensions = WindowDimensions { width: 248, height: 36 };
-const EXPANDED: WindowDimensions = WindowDimensions { width: 520, height: 292 };
+const COLLAPSED: WindowDimensions = WindowDimensions {
+    width: 248,
+    height: 36,
+};
+const EXPANDED: WindowDimensions = WindowDimensions {
+    width: 520,
+    height: 292,
+};
 const ESCAPE: u32 = 0x1B;
 
 #[derive(Clone, Copy, Debug)]
@@ -23,7 +29,11 @@ pub struct UiShell {
 
 impl UiShell {
     pub fn dimensions(&self) -> WindowDimensions {
-        if self.expanded { EXPANDED } else { COLLAPSED }
+        if self.expanded {
+            EXPANDED
+        } else {
+            COLLAPSED
+        }
     }
 
     pub fn pointer_enter(&mut self) {
