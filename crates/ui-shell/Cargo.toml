@@ -1,0 +1,8 @@
+[package]
+name = "kekky-ui-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kekky-core.workspace = true
