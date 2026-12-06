@@ -12,11 +12,11 @@ use windows::{
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
             GetSystemMetrics, InvalidateRect, LoadCursorW, PostQuitMessage, RegisterClassW,
-            SetWindowPos, SetWindowRgn, ShowWindow, TrackMouseEvent, TranslateMessage,
-            CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, MSG, SM_CXSCREEN,
-            SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_SHOWNORMAL, TME_LEAVE, TRACKMOUSEEVENT,
-            WM_DESTROY, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSELEAVE, WM_MOUSEMOVE, WM_PAINT,
-            WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+            SetWindowPos, SetWindowRgn, ShowWindow, TrackMouseEvent, TranslateMessage, CS_HREDRAW,
+            CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, MSG, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+            SW_SHOWNORMAL, TME_LEAVE, TRACKMOUSEEVENT, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONUP,
+            WM_MOUSELEAVE, WM_MOUSEMOVE, WM_PAINT, WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+            WS_POPUP,
         },
     },
 };
@@ -52,20 +52,17 @@ fn current_dimensions() -> WindowDimensions {
         slot.borrow()
             .as_ref()
             .map(|client| client.dimensions())
-            .unwrap_or(WindowDimensions { width: 248, height: 36 })
+            .unwrap_or(WindowDimensions {
+                width: 248,
+                height: 36,
+            })
     })
 }
 
 fn apply_window_shape(hwnd: HWND, dimensions: WindowDimensions) {
     unsafe {
-        let region: HRGN = CreateRoundRectRgn(
-            0,
-            0,
-            dimensions.width + 1,
-            dimensions.height + 1,
-            34,
-            34,
-        );
+        let region: HRGN =
+            CreateRoundRectRgn(0, 0, dimensions.width + 1, dimensions.height + 1, 34, 34);
         if !region.is_invalid() {
             let result = SetWindowRgn(hwnd, region, true);
             if result == 0 {
