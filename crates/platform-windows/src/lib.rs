@@ -72,7 +72,7 @@ fn apply_window_shape(hwnd: HWND, dimensions: WindowDimensions) {
         let region: HRGN =
             CreateRoundRectRgn(0, 0, dimensions.width + 1, dimensions.height + 1, 34, 34);
         if !region.is_invalid() {
-            let result = SetWindowRgn(hwnd, region, true);
+            let result = SetWindowRgn(hwnd, Some(region), true);
             if result == 0 {
                 let _ = DeleteObject(HGDIOBJ(region.0));
             }
@@ -101,7 +101,7 @@ fn refresh_window(hwnd: HWND, previous: WindowDimensions) {
     }
 
     unsafe {
-        let _ = InvalidateRect(hwnd, None, false);
+        let _ = InvalidateRect(Some(hwnd), None, false);
     }
 }
 
