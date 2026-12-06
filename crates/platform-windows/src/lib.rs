@@ -1,0 +1,249 @@
+use std::{cell::RefCell, mem::size_of};
+
+use kekky_core::WindowDimensions;
+use windows::{
+    core::PCWSTR,
+    Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        Graphics::Gdi::{
+            BeginPaint, CreateRoundRectRgn, DeleteObject, EndPaint, HGDIOBJ, HRGN, PAINTSTRUCT,
+        },
+        System::LibraryLoader::GetModuleHandleW,
+        UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
+            GetSystemMetrics, InvalidateRect, LoadCursorW, PostQuitMessage, RegisterClassW,
+            SetWindowPos, SetWindowRgn, ShowWindow, TrackMouseEvent, TranslateMessage,
+            CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, MSG, SM_CXSCREEN,
+            SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_SHOWNORMAL, TME_LEAVE, TRACKMOUSEEVENT,
+            WM_DESTROY, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSELEAVE, WM_MOUSEMOVE, WM_PAINT,
+            WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+        },
+    },
+};
+
+const WINDOW_CLASS: &str = "KekkyNotchNativeWindow";
+
+thread_local! {
+    static CLIENT: RefCell<Option<Box<dyn WindowClient>>> = RefCell::new(None);
+}
+
+#[derive(Clone, Copy)]
+pub struct PaintSurface {
+    pub hdc: windows::Win32::Graphics::Gdi::HDC,
+    pub width: i32,
+    pub height: i32,
+}
+
+pub trait WindowClient {
+    fn dimensions(&self) -> WindowDimensions;
+    fn paint(&mut self, surface: PaintSurface);
+    fn pointer_move(&mut self, x: i32, y: i32);
+    fn pointer_leave(&mut self);
+    fn left_click(&mut self, x: i32, y: i32);
+    fn key_down(&mut self, key: u32);
+}
+
+fn wide(value: &str) -> Vec<u16> {
+    value.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn current_dimensions() -> WindowDimensions {
+    CLIENT.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .map(|client| client.dimensions())
+            .unwrap_or(WindowDimensions { width: 248, height: 36 })
+    })
+}
+
+fn apply_window_shape(hwnd: HWND, dimensions: WindowDimensions) {
+    unsafe {
+        let region: HRGN = CreateRoundRectRgn(
+            0,
+            0,
+            dimensions.width + 1,
+            dimensions.height + 1,
+            34,
+            34,
+        );
+        if !region.is_invalid() {
+            let result = SetWindowRgn(hwnd, region, true);
+            if result == 0 {
+                let _ = DeleteObject(HGDIOBJ(region.0));
+            }
+        }
+    }
+}
+
+fn sync_window(hwnd: HWND) {
+    let dimensions = current_dimensions();
+    unsafe {
+        let screen_width = GetSystemMetrics(SM_CXSCREEN);
+        let x = (screen_width - dimensions.width) / 2;
+        let _ = SetWindowPos(
+            hwnd,
+            HWND_TOPMOST,
+            x,
+            0,
+            dimensions.width,
+            dimensions.height,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        );
+    }
+    apply_window_shape(hwnd, dimensions);
+    unsafe {
+        let _ = InvalidateRect(hwnd, None, false);
+    }
+}
+
+fn mouse_coordinates(lparam: LPARAM) -> (i32, i32) {
+    let packed = lparam.0 as u32;
+    let x = (packed as u16 as i16) as i32;
+    let y = ((packed >> 16) as u16 as i16) as i32;
+    (x, y)
+}
+
+unsafe extern "system" fn window_proc(
+    hwnd: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match message {
+        WM_PAINT => {
+            let mut paint = PAINTSTRUCT::default();
+            let hdc = BeginPaint(hwnd, &mut paint);
+            let mut rect = windows::Win32::Foundation::RECT::default();
+            let _ = GetClientRect(hwnd, &mut rect);
+
+            CLIENT.with(|slot| {
+                if let Some(client) = slot.borrow_mut().as_mut() {
+                    client.paint(PaintSurface {
+                        hdc,
+                        width: rect.right - rect.left,
+                        height: rect.bottom - rect.top,
+                    });
+                }
+            });
+
+            EndPaint(hwnd, &paint);
+            LRESULT(0)
+        }
+        WM_MOUSEMOVE => {
+            let mut tracking = TRACKMOUSEEVENT {
+                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: hwnd,
+                dwHoverTime: 0,
+            };
+            let _ = TrackMouseEvent(&mut tracking);
+
+            let (x, y) = mouse_coordinates(lparam);
+            CLIENT.with(|slot| {
+                if let Some(client) = slot.borrow_mut().as_mut() {
+                    client.pointer_move(x, y);
+                }
+            });
+            sync_window(hwnd);
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            CLIENT.with(|slot| {
+                if let Some(client) = slot.borrow_mut().as_mut() {
+                    client.pointer_leave();
+                }
+            });
+            sync_window(hwnd);
+            LRESULT(0)
+        }
+        WM_LBUTTONUP => {
+            let (x, y) = mouse_coordinates(lparam);
+            CLIENT.with(|slot| {
+                if let Some(client) = slot.borrow_mut().as_mut() {
+                    client.left_click(x, y);
+                }
+            });
+            sync_window(hwnd);
+            LRESULT(0)
+        }
+        WM_KEYDOWN => {
+            CLIENT.with(|slot| {
+                if let Some(client) = slot.borrow_mut().as_mut() {
+                    client.key_down(wparam.0 as u32);
+                }
+            });
+            sync_window(hwnd);
+            LRESULT(0)
+        }
+        WM_DESTROY => {
+            PostQuitMessage(0);
+            LRESULT(0)
+        }
+        _ => DefWindowProcW(hwnd, message, wparam, lparam),
+    }
+}
+
+pub fn run<C: WindowClient + 'static>(client: C) -> windows::core::Result<()> {
+    CLIENT.with(|slot| {
+        *slot.borrow_mut() = Some(Box::new(client));
+    });
+
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let class_name = wide(WINDOW_CLASS);
+        let title = wide("Kekky-Notch");
+
+        let cursor = LoadCursorW(None, IDC_ARROW)?;
+        let class = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(window_proc),
+            hInstance: instance.into(),
+            hCursor: cursor,
+            lpszClassName: PCWSTR(class_name.as_ptr()),
+            ..Default::default()
+        };
+
+        if RegisterClassW(&class) == 0 {
+            return Err(windows::core::Error::new(
+                windows::core::HRESULT(0x8000_4005u32 as i32),
+                "RegisterClassW failed",
+            ));
+        }
+
+        let dimensions = current_dimensions();
+        let screen_width = GetSystemMetrics(SM_CXSCREEN);
+        let hwnd = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            PCWSTR(class_name.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            WS_POPUP,
+            (screen_width - dimensions.width) / 2,
+            0,
+            dimensions.width,
+            dimensions.height,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+
+        apply_window_shape(hwnd, dimensions);
+        ShowWindow(hwnd, SW_SHOWNORMAL);
+
+        let mut message = MSG::default();
+        loop {
+            let status = GetMessageW(&mut message, None, 0, 0);
+            if status.0 <= 0 {
+                break;
+            }
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+
+    CLIENT.with(|slot| {
+        slot.borrow_mut().take();
+    });
+
+    Ok(())
+}
