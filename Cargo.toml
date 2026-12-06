@@ -1,16 +1,30 @@
-[package]
-name = "kekky-notch"
-version = "0.1.0"
-edition = "2021"
-description = "A lightweight native Windows 11 desktop notch"
-license = "MIT"
+[workspace]
+resolver = "2"
+members = [
+    "apps/desktop",
+    "crates/core",
+    "crates/platform-windows",
+    "crates/renderer",
+    "crates/ui-shell",
+]
+default-members = ["apps/desktop"]
 
-[dependencies]
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.78"
+
+[workspace.dependencies]
+kekky-core = { path = "crates/core" }
+kekky-platform-windows = { path = "crates/platform-windows" }
+kekky-renderer = { path = "crates/renderer" }
+kekky-ui-shell = { path = "crates/ui-shell" }
 windows = { version = "0.62.2", features = [
-  "Win32_Foundation",
-  "Win32_Graphics_Gdi",
-  "Win32_System_LibraryLoader",
-  "Win32_UI_WindowsAndMessaging",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [profile.release]
