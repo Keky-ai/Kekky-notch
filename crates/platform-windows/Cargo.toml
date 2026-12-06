@@ -1,0 +1,9 @@
+[package]
+name = "kekky-platform-windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kekky-core.workspace = true
+windows.workspace = true
