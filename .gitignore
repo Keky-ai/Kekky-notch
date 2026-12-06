@@ -1,0 +1,8 @@
+/target
+*.pdb
+*.ilk
+*.exp
+*.lib
+.DS_Store
+.idea/
+.vscode/
