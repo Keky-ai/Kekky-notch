@@ -1,14 +1,12 @@
 use kekky_core::Tab;
 use kekky_platform_windows::PaintSurface;
 use kekky_ui_shell::ViewModel;
-use windows::{
-    Win32::{
-        Foundation::{COLORREF, RECT},
-        Graphics::Gdi::{
-            CreateRoundRectRgn, CreateSolidBrush, DeleteObject, DrawTextW, FillRgn, GetStockObject,
-            SelectObject, SetBkMode, SetTextColor, DEFAULT_GUI_FONT, DT_CENTER, DT_LEFT,
-            DT_SINGLELINE, DT_VCENTER, HGDIOBJ, TRANSPARENT,
-        },
+use windows::Win32::{
+    Foundation::{COLORREF, RECT},
+    Graphics::Gdi::{
+        CreateRoundRectRgn, CreateSolidBrush, DeleteObject, DrawTextW, FillRgn, GetStockObject,
+        SelectObject, SetBkMode, SetTextColor, DEFAULT_GUI_FONT, DT_CENTER, DT_LEFT, DT_SINGLELINE,
+        DT_VCENTER, HGDIOBJ, TRANSPARENT,
     },
 };
 
