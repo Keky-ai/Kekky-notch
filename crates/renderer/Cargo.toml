@@ -1,0 +1,11 @@
+[package]
+name = "kekky-renderer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kekky-core.workspace = true
+kekky-platform-windows.workspace = true
+kekky-ui-shell.workspace = true
+windows.workspace = true
