@@ -1,13 +1,34 @@
 # Kekky-Notch
 
-A lightweight, native Windows 11 desktop notch built with Rust and Win32 APIs.
+A lightweight, native Windows 11 desktop notch, written in Rust.
 
-## Phase 1 scope
+## Workspace architecture
 
-- Native topmost popup window, centered at the top edge.
-- Minimal Win32 rendering bootstrap.
-- Release profile optimized for small binaries.
-- No WebView2, Electron, React, or browser runtime.
+Kekky-Notch is a Cargo workspace. Its first five crates are independently testable and are compiled into one Windows executable:
+
+| Crate | Responsibility |
+|---|---|
+| kekky-core | Shared UI types and contracts |
+| kekky-platform-windows | Win32 window lifecycle, input and hit-testing events |
+| kekky-renderer | Native GDI rendering backend for the shell milestone |
+| kekky-ui-shell | Notch states, navigation and view model |
+| kekky-desktop | Composition root and executable |
+
+## Current milestone
+
+The interactive shell provides:
+
+- A top-centred, topmost compact notch.
+- Rounded window region.
+- Hover-to-expand and mouse-leave auto-collapse.
+- Click-to-pin and close controls.
+- Home, System, AI Agent and Tools navigation.
+- Escape-to-collapse.
+- No browser runtime and no additional background process.
+
+The renderer is deliberately isolated. This milestone uses native GDI drawing and a rounded Win32 window region to validate interaction and modular boundaries. Direct2D/DirectComposition is a subsequent renderer backend milestone; it is not claimed as implemented yet.
+
+System telemetry, Ollama, MCP, UI Automation and widgets are not implemented in this milestone. Their tabs currently identify those planned components rather than displaying fabricated data.
 
 ## Requirements
 
@@ -15,30 +36,16 @@ A lightweight, native Windows 11 desktop notch built with Rust and Win32 APIs.
 - Rust stable
 - MSVC build tools (Visual Studio Build Tools)
 
-## Build
+## Build and run
 
-```powershell
-rustup target add x86_64-pc-windows-msvc
-cargo build --release
-```
+    cargo run --release -p kekky-desktop
 
-Run:
+## Test
 
-```powershell
-.\target\release\kekky-notch.exe
-```
+    cargo test --workspace
+    cargo check --workspace --target x86_64-pc-windows-msvc
+    cargo build --release -p kekky-desktop --target x86_64-pc-windows-msvc
 
-## Current status
+## Memory target
 
-This is the Phase 1 window bootstrap. The initial renderer uses Win32 GDI as a temporary bring-up path. Direct2D/DirectComposition, notch expansion, fullscreen detection, telemetry, UI Automation, MCP and Ollama are planned subsequent milestones.
-
-## Performance target
-
-The application has a strict under-30-MB memory budget. This is an acceptance target, not a measured result. Measure private bytes and working set on the target Windows machine before claiming compliance.
-
-## Architecture principles
-
-- Native Windows UI; no embedded browser runtime.
-- Screenshot-free-by-default automation using Windows UI Automation.
-- Visual inspection only as an explicit request or a controlled fallback.
-- Local-first AI through Ollama, with provider abstraction planned.
+The under-30-MB application target remains an acceptance criterion, not a measured result. Profile private bytes and working set on real Windows hardware. The Ollama runtime and model are excluded from the desktop application's own process budget.
