@@ -4,10 +4,7 @@ use windows::{
     core::PCWSTR,
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        Graphics::Gdi::{
-            BeginPaint, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetStockObject,
-            HBRUSH, HGDIOBJ, BLACK_BRUSH, COLORREF, PAINTSTRUCT,
-        },
+        Graphics::Gdi::{BeginPaint, EndPaint, FillRect, GetStockObject, HBRUSH, BLACK_BRUSH, PAINTSTRUCT},
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics,
@@ -36,12 +33,9 @@ fn paint(hwnd: HWND) {
             bottom: HEIGHT,
         };
 
-        let brush = CreateSolidBrush(COLORREF(0x001B1917));
-        if !brush.is_invalid() {
-            FillRect(hdc, &rect, brush);
-            let _ = DeleteObject(HGDIOBJ(brush.0));
-        }
-
+        // GDI is a temporary bootstrap renderer; Direct2D/DirectComposition follows.
+        let black_brush = HBRUSH(GetStockObject(BLACK_BRUSH).0);
+        FillRect(hdc, &rect, black_brush);
         EndPaint(hwnd, &ps);
     }
 }
@@ -83,7 +77,10 @@ fn main() -> windows::core::Result<()> {
         };
 
         if RegisterClassW(&class) == 0 {
-            return Err(windows::core::Error::from_win32());
+            return Err(windows::core::Error::new(
+                windows::core::HRESULT(0x8000_4005u32 as i32),
+                "RegisterClassW failed",
+            ));
         }
 
         let screen_width = GetSystemMetrics(SM_CXSCREEN);
@@ -107,10 +104,7 @@ fn main() -> windows::core::Result<()> {
         let mut message = MSG::default();
         loop {
             let status = GetMessageW(&mut message, None, 0, 0);
-            if status.0 == -1 {
-                return Err(windows::core::Error::from_win32());
-            }
-            if status.0 == 0 {
+            if status.0 <= 0 {
                 break;
             }
             TranslateMessage(&message);
