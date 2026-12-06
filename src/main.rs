@@ -1,17 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::mem::size_of;
 use windows::{
     core::PCWSTR,
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        Graphics::Gdi::{CreateSolidBrush, FillRect, GetStockObject, HBRUSH, HDC, HGDIOBJ, BLACK_BRUSH, PAINTSTRUCT, Rectangle, SelectObject, WHITE_BRUSH, BeginPaint, EndPaint, DeleteObject},
+        Graphics::Gdi::{
+            BeginPaint, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetStockObject,
+            HBRUSH, HGDIOBJ, BLACK_BRUSH, COLORREF, PAINTSTRUCT,
+        },
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, LoadCursorW,
-            PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, CS_HREDRAW,
-            CS_VREDRAW, CW_USEDEFAULT, IDC_ARROW, MSG, SW_SHOWNORMAL, WM_DESTROY,
-            WM_PAINT, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP,
+            CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics,
+            LoadCursorW, PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage,
+            CS_HREDRAW, CS_VREDRAW, IDC_ARROW, MSG, SM_CXSCREEN, SW_SHOWNORMAL,
+            WM_DESTROY, WM_PAINT, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP,
         },
     },
 };
@@ -26,13 +28,20 @@ fn wide(value: &str) -> Vec<u16> {
 fn paint(hwnd: HWND) {
     unsafe {
         let mut ps = PAINTSTRUCT::default();
-        let hdc: HDC = BeginPaint(hwnd, &mut ps);
+        let hdc = BeginPaint(hwnd, &mut ps);
         let rect = windows::Win32::Foundation::RECT {
-            left: 0, top: 0, right: WIDTH, bottom: HEIGHT,
+            left: 0,
+            top: 0,
+            right: WIDTH,
+            bottom: HEIGHT,
         };
-        let brush = CreateSolidBrush(windows::Win32::Graphics::Gdi::COLORREF(0x001B1917));
-        FillRect(hdc, &rect, brush);
-        DeleteObject(HGDIOBJ(brush.0));
+
+        let brush = CreateSolidBrush(COLORREF(0x001B1917));
+        if !brush.is_invalid() {
+            FillRect(hdc, &rect, brush);
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+        }
+
         EndPaint(hwnd, &ps);
     }
 }
@@ -69,15 +78,15 @@ fn main() -> windows::core::Result<()> {
             hInstance: instance.into(),
             hCursor: cursor,
             lpszClassName: PCWSTR(class_name.as_ptr()),
-            hbrBackground: HBRUSH((BLACK_BRUSH.0)),
+            hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0),
             ..Default::default()
         };
-        RegisterClassW(&class);
 
-        let screen_width = windows::Win32::UI::WindowsAndMessaging::GetSystemMetrics(
-            windows::Win32::UI::WindowsAndMessaging::SM_CXSCREEN,
-        );
+        if RegisterClassW(&class) == 0 {
+            return Err(windows::core::Error::from_win32());
+        }
 
+        let screen_width = GetSystemMetrics(SM_CXSCREEN);
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST,
             PCWSTR(class_name.as_ptr()),
@@ -89,17 +98,25 @@ fn main() -> windows::core::Result<()> {
             HEIGHT,
             None,
             None,
-            instance,
+            Some(instance.into()),
             None,
-        );
+        )?;
 
         ShowWindow(hwnd, SW_SHOWNORMAL);
 
         let mut message = MSG::default();
-        while GetMessageW(&mut message, None, 0, 0).into() {
+        loop {
+            let status = GetMessageW(&mut message, None, 0, 0);
+            if status.0 == -1 {
+                return Err(windows::core::Error::from_win32());
+            }
+            if status.0 == 0 {
+                break;
+            }
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }
     }
+
     Ok(())
 }
