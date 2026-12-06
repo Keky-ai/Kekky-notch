@@ -13,7 +13,6 @@ default-members = ["apps/desktop"]
 version = "0.2.0"
 edition = "2021"
 license = "MIT"
-rust-version = "1.78"
 
 [workspace.dependencies]
 kekky-core = { path = "crates/core" }
@@ -24,6 +23,7 @@ windows = { version = "0.62.2", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_System_LibraryLoader",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
 
