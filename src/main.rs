@@ -4,13 +4,15 @@ use windows::{
     core::PCWSTR,
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
-        Graphics::Gdi::{BeginPaint, EndPaint, FillRect, GetStockObject, HBRUSH, BLACK_BRUSH, PAINTSTRUCT},
+        Graphics::Gdi::{
+            BeginPaint, EndPaint, FillRect, GetStockObject, BLACK_BRUSH, HBRUSH, PAINTSTRUCT,
+        },
         System::LibraryLoader::GetModuleHandleW,
         UI::WindowsAndMessaging::{
             CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetSystemMetrics,
-            LoadCursorW, PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage,
-            CS_HREDRAW, CS_VREDRAW, IDC_ARROW, MSG, SM_CXSCREEN, SW_SHOWNORMAL,
-            WM_DESTROY, WM_PAINT, WNDCLASSW, WS_EX_TOPMOST, WS_POPUP,
+            LoadCursorW, PostQuitMessage, RegisterClassW, ShowWindow, TranslateMessage, CS_HREDRAW,
+            CS_VREDRAW, IDC_ARROW, MSG, SM_CXSCREEN, SW_SHOWNORMAL, WM_DESTROY, WM_PAINT,
+            WNDCLASSW, WS_EX_TOPMOST, WS_POPUP,
         },
     },
 };
