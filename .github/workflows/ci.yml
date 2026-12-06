@@ -11,10 +11,25 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
       - name: Check
         run: cargo check --target x86_64-pc-windows-msvc
+
       - name: Format
         run: cargo fmt --all -- --check
+
+      - name: Build release executable
+        if: github.event_name == 'push'
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Upload Windows executable
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kekky-notch-windows-x64
+          path: target/x86_64-pc-windows-msvc/release/kekky-notch.exe
+          if-no-files-found: error
