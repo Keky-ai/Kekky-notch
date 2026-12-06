@@ -2,7 +2,6 @@ use kekky_core::Tab;
 use kekky_platform_windows::PaintSurface;
 use kekky_ui_shell::ViewModel;
 use windows::{
-    core::PCWSTR,
     Win32::{
         Foundation::{COLORREF, RECT},
         Graphics::Gdi::{
@@ -37,7 +36,7 @@ fn fill_rounded(surface: PaintSurface, rect: RECT, radius: i32, shade: COLORREF)
 }
 
 fn text(surface: PaintSurface, value: &str, rect: RECT, shade: COLORREF, centered: bool) {
-    let encoded: Vec<u16> = value.encode_utf16().collect();
+    let mut encoded: Vec<u16> = value.encode_utf16().collect();
     let flags = DT_SINGLELINE | DT_VCENTER | if centered { DT_CENTER } else { DT_LEFT };
 
     unsafe {
@@ -45,13 +44,7 @@ fn text(surface: PaintSurface, value: &str, rect: RECT, shade: COLORREF, centere
         let _ = SetBkMode(surface.hdc, TRANSPARENT);
         let _ = SetTextColor(surface.hdc, shade);
         let mut bounds = rect;
-        DrawTextW(
-            surface.hdc,
-            PCWSTR(encoded.as_ptr()),
-            encoded.len() as i32,
-            &mut bounds,
-            flags,
-        );
+        DrawTextW(surface.hdc, &mut encoded, &mut bounds, flags);
         let _ = SelectObject(surface.hdc, old_font);
     }
 }
