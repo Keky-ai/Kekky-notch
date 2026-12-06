@@ -1,4 +1,4 @@
-use std::{cell::RefCell, mem::size_of};
+use std::{cell::{Cell, RefCell}, mem::size_of};
 
 use kekky_core::WindowDimensions;
 use windows::{
@@ -6,25 +6,30 @@ use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, WPARAM},
         Graphics::Gdi::{
-            BeginPaint, CreateRoundRectRgn, DeleteObject, EndPaint, HGDIOBJ, HRGN, PAINTSTRUCT,
+            BeginPaint, CreateRoundRectRgn, DeleteObject, EndPaint, HGDIOBJ, HRGN,
+            InvalidateRect, PAINTSTRUCT, SetWindowRgn,
         },
         System::LibraryLoader::GetModuleHandleW,
-        UI::WindowsAndMessaging::{
-            CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
-            GetSystemMetrics, InvalidateRect, LoadCursorW, PostQuitMessage, RegisterClassW,
-            SetWindowPos, SetWindowRgn, ShowWindow, TrackMouseEvent, TranslateMessage, CS_HREDRAW,
-            CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, MSG, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW,
-            SW_SHOWNORMAL, TME_LEAVE, TRACKMOUSEEVENT, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONUP,
-            WM_MOUSELEAVE, WM_MOUSEMOVE, WM_PAINT, WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-            WS_POPUP,
+        UI::{
+            Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT},
+            WindowsAndMessaging::{
+                CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect, GetMessageW,
+                GetSystemMetrics, LoadCursorW, PostQuitMessage, RegisterClassW, SetWindowPos,
+                ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW,
+                MSG, SM_CXSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_SHOWNORMAL, WM_DESTROY,
+                WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WNDCLASSW, WS_EX_TOOLWINDOW,
+                WS_EX_TOPMOST, WS_POPUP,
+            },
         },
     },
 };
 
 const WINDOW_CLASS: &str = "KekkyNotchNativeWindow";
+const WM_MOUSELEAVE: u32 = 0x02A3;
 
 thread_local! {
     static CLIENT: RefCell<Option<Box<dyn WindowClient>>> = RefCell::new(None);
+    static TRACKING_MOUSE_LEAVE: Cell<bool> = const { Cell::new(false) };
 }
 
 #[derive(Clone, Copy)]
@@ -72,22 +77,26 @@ fn apply_window_shape(hwnd: HWND, dimensions: WindowDimensions) {
     }
 }
 
-fn sync_window(hwnd: HWND) {
+fn refresh_window(hwnd: HWND, previous: WindowDimensions) {
     let dimensions = current_dimensions();
-    unsafe {
-        let screen_width = GetSystemMetrics(SM_CXSCREEN);
-        let x = (screen_width - dimensions.width) / 2;
-        let _ = SetWindowPos(
-            hwnd,
-            HWND_TOPMOST,
-            x,
-            0,
-            dimensions.width,
-            dimensions.height,
-            SWP_NOACTIVATE | SWP_SHOWWINDOW,
-        );
+
+    if dimensions != previous {
+        unsafe {
+            let screen_width = GetSystemMetrics(SM_CXSCREEN);
+            let x = (screen_width - dimensions.width) / 2;
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                x,
+                0,
+                dimensions.width,
+                dimensions.height,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
+        }
+        apply_window_shape(hwnd, dimensions);
     }
-    apply_window_shape(hwnd, dimensions);
+
     unsafe {
         let _ = InvalidateRect(hwnd, None, false);
     }
@@ -127,49 +136,65 @@ unsafe extern "system" fn window_proc(
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
-            let mut tracking = TRACKMOUSEEVENT {
-                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-                dwFlags: TME_LEAVE,
-                hwndTrack: hwnd,
-                dwHoverTime: 0,
-            };
-            let _ = TrackMouseEvent(&mut tracking);
+            let should_track = TRACKING_MOUSE_LEAVE.with(|tracking| {
+                if tracking.get() {
+                    false
+                } else {
+                    tracking.set(true);
+                    true
+                }
+            });
 
+            if should_track {
+                let mut tracking = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: hwnd,
+                    dwHoverTime: 0,
+                };
+                let _ = TrackMouseEvent(&mut tracking);
+            }
+
+            let previous = current_dimensions();
             let (x, y) = mouse_coordinates(lparam);
             CLIENT.with(|slot| {
                 if let Some(client) = slot.borrow_mut().as_mut() {
                     client.pointer_move(x, y);
                 }
             });
-            sync_window(hwnd);
+            refresh_window(hwnd, previous);
             LRESULT(0)
         }
         WM_MOUSELEAVE => {
+            TRACKING_MOUSE_LEAVE.with(|tracking| tracking.set(false));
+            let previous = current_dimensions();
             CLIENT.with(|slot| {
                 if let Some(client) = slot.borrow_mut().as_mut() {
                     client.pointer_leave();
                 }
             });
-            sync_window(hwnd);
+            refresh_window(hwnd, previous);
             LRESULT(0)
         }
         WM_LBUTTONUP => {
+            let previous = current_dimensions();
             let (x, y) = mouse_coordinates(lparam);
             CLIENT.with(|slot| {
                 if let Some(client) = slot.borrow_mut().as_mut() {
                     client.left_click(x, y);
                 }
             });
-            sync_window(hwnd);
+            refresh_window(hwnd, previous);
             LRESULT(0)
         }
         WM_KEYDOWN => {
+            let previous = current_dimensions();
             CLIENT.with(|slot| {
                 if let Some(client) = slot.borrow_mut().as_mut() {
                     client.key_down(wparam.0 as u32);
                 }
             });
-            sync_window(hwnd);
+            refresh_window(hwnd, previous);
             LRESULT(0)
         }
         WM_DESTROY => {
@@ -241,6 +266,7 @@ pub fn run<C: WindowClient + 'static>(client: C) -> windows::core::Result<()> {
     CLIENT.with(|slot| {
         slot.borrow_mut().take();
     });
+    TRACKING_MOUSE_LEAVE.with(|tracking| tracking.set(false));
 
     Ok(())
 }
